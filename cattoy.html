@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="color-scheme" content="light only">
-    <title>Kitty Toy for Cats</title>
+    <title>Kevin's Kitty Toy v23</title>
     <style>
         :root { color-scheme: light only; }
         body, html {
@@ -146,9 +146,9 @@
         let vx = 0; let vy = 0;
         
         // v21 Micro-Adjusted Kinematics
-        let currentSpeed = 8;
-        let targetSpeed = 8; 
-        const burstSpeed = 40; 
+        let currentSpeed = 9;
+        let targetSpeed = 9; 
+        const burstSpeed = 35; 
         const size = 96; 
         
         let frictionLoop; 
@@ -156,6 +156,10 @@
         
         let secretSequence = [];
         let lastTapTime = 0;
+
+        let isHiding = false;
+        let isHidden = false;
+        let lastAngleDeg = 0;
 
         function initAudio() {
             try {
@@ -315,7 +319,7 @@
             if (frictionLoop) clearInterval(frictionLoop);
 
             currentSpeed = burstSpeed; 
-            targetSpeed = 8 + Math.random() * 5; 
+            targetSpeed = 9 + Math.random() * 4; 
             
             const angle = Math.random() * Math.PI * 2;
             vx = Math.cos(angle) * currentSpeed;
@@ -345,49 +349,91 @@
                 windFilter.frequency.value = 400 + Math.sin(engineTime * 0.5) * 200;
             }
 
-            if (Math.random() < 0.005) playBirdChirp();
-            if (Math.random() < 0.01) playHighChirp();
+            if (!isHidden) {
+                if (Math.random() < 0.005) playBirdChirp();
+                if (Math.random() < 0.01) playHighChirp();
 
-            if (Math.random() < 0.03 && !frictionLoop) {
-                targetSpeed = 8 + Math.random() * 5; 
-                
-                const angle = Math.random() * Math.PI * 2;
-                vx = Math.cos(angle) * currentSpeed;
-                vy = Math.sin(angle) * currentSpeed;
-                if (Math.random() < 0.2) playChitter('low');
-            }
+                if (!isHiding && Math.random() < 0.03 && !frictionLoop) {
+                    targetSpeed = 9 + Math.random() * 4; 
+                    const angle = Math.random() * Math.PI * 2;
+                    vx = Math.cos(angle) * currentSpeed;
+                    vy = Math.sin(angle) * currentSpeed;
+                    if (Math.random() < 0.2) playChitter('low');
+                }
 
-            if (!frictionLoop && Math.abs(currentSpeed - targetSpeed) > 0.1) {
-                currentSpeed += (targetSpeed - currentSpeed) * 0.1;
-                const currentAngle = Math.atan2(vy, vx);
-                vx = Math.cos(currentAngle) * currentSpeed;
-                vy = Math.sin(currentAngle) * currentSpeed;
-            }
+                if (!frictionLoop && Math.abs(currentSpeed - targetSpeed) > 0.1) {
+                    currentSpeed += (targetSpeed - currentSpeed) * 0.1;
+                    const currentAngle = Math.atan2(vy, vx);
+                    vx = Math.cos(currentAngle) * currentSpeed;
+                    vy = Math.sin(currentAngle) * currentSpeed;
+                }
 
-            if (currentSpeed > 30) {
-                if (Math.random() < 0.8) playNailClick('high');
+                if (currentSpeed > 30) {
+                    if (Math.random() < 0.8) playNailClick('high');
+                } else {
+                    if (Math.random() < 0.3) playNailClick('low');
+                }
+
+                x += vx; y += vy;
             } else {
-                if (Math.random() < 0.3) playNailClick('low');
+                if (Math.random() < 0.02) playNailClick('low');
             }
 
-            x += vx; y += vy;
+            let outX = (x <= 0 || x >= window.innerWidth - size);
+            let outY = (y <= 0 || y >= window.innerHeight - size);
 
-            if (x <= 0 || x >= window.innerWidth - size) {
-                vx *= -1; x = Math.max(0, Math.min(x, window.innerWidth - size));
-            }
-            if (y <= 0 || y >= window.innerHeight - size) {
-                vy *= -1; y = Math.max(0, Math.min(y, window.innerHeight - size));
+            if (!isHiding) {
+                if (outX || outY) {
+                    if (Math.random() < 0.15) { 
+                        isHiding = true;
+                    } else {
+                        if (outX) { vx *= -1; x = Math.max(0, Math.min(x, window.innerWidth - size)); }
+                        if (outY) { vy *= -1; y = Math.max(0, Math.min(y, window.innerHeight - size)); }
+                    }
+                }
+            } else {
+                let fullyOffScreen = (x < -size || x > window.innerWidth || y < -size || y > window.innerHeight);
+                
+                if (fullyOffScreen && !isHidden) {
+                    isHidden = true;
+                    
+                    if (frictionLoop) {
+                        clearInterval(frictionLoop);
+                        frictionLoop = null;
+                    }
+                    vx = 0; vy = 0; 
+                    
+                    setTimeout(() => {
+                        const angleToCenter = Math.atan2((window.innerHeight / 2) - y, (window.innerWidth / 2) - x);
+                        const returnAngle = angleToCenter + (Math.random() - 0.5);
+                        
+                        targetSpeed = 9 + Math.random() * 4; 
+                        currentSpeed = burstSpeed * 0.8; 
+                        vx = Math.cos(returnAngle) * currentSpeed;
+                        vy = Math.sin(returnAngle) * currentSpeed;
+                        
+                        isHidden = false;
+                        playChitter('high');
+                    }, 2000 + Math.random() * 3000); 
+                }
+                
+                if (!outX && !outY && !isHidden) {
+                    isHiding = false;
+                }
             }
 
-            const angleDeg = Math.atan2(vy, vx) * (180 / Math.PI);
-            prey.style.transform = `translate(${x}px, ${y}px) rotate(${angleDeg}deg)`;
+            if (vx !== 0 || vy !== 0) {
+                lastAngleDeg = Math.atan2(vy, vx) * (180 / Math.PI);
+            }
+            
+            prey.style.transform = `translate(${x}px, ${y}px) rotate(${lastAngleDeg}deg)`;
             
             requestAnimationFrame(updateLoop);
         }
 
         function handleStrike(e) {
             e.preventDefault(); 
-            if (!isRunning) return;
+            if (!isRunning || isHiding) return;
             
             const now = Date.now();
             if (now - lastTapTime < 100) return; 
@@ -459,7 +505,7 @@
             
             lockWhiteBackground();
             
-            targetSpeed =  + Math.random() * 5; 
+            targetSpeed = 9 + Math.random() * 4; 
             currentSpeed = targetSpeed;
             const initAngle = Math.random() * Math.PI * 2;
             vx = Math.cos(initAngle) * currentSpeed;
